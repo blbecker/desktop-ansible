@@ -50,6 +50,13 @@
         group: root
         mode: "0755"
 
+    - name: Install python3-debian for deb822 repository support
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+
     - name: Download ntfy APT signing key
       ansible.builtin.get_url:
         url: https://archive.ntfy.sh/apt/keyring.gpg
@@ -59,13 +66,25 @@
         mode: "0644"
 
     - name: Configure ntfy APT repository (amd64 only)
-      ansible.builtin.apt_repository:
-        repo: >-
-          deb [arch=amd64 signed-by=/etc/apt/keyrings/ntfy.gpg]
-          https://archive.ntfy.sh/apt stable main
-        filename: ntfy
+      ansible.builtin.deb822_repository:
+        name: ntfy
+        types:
+          - deb
+        uris:
+          - https://archive.ntfy.sh/apt
+        suites:
+          - stable
+        components:
+          - main
+        architectures:
+          - amd64
+        signed_by: /etc/apt/keyrings/ntfy.gpg
         state: present
-        update_cache: false
+
+    - name: Remove legacy ntfy APT repository list file
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/ntfy.list
+        state: absent
 
     - name: Install ntfy CLI
       ansible.builtin.apt:
