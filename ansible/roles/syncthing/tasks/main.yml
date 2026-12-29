@@ -1,13 +1,70 @@
 #SPDX-License-Identifier: MIT-0
 ---
+- name: Configure Syncthing APT repository
+  become: true
+  block:
+    - name: Ensure APT keyrings directory exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install APT repository prerequisites
+      ansible.builtin.apt:
+        name:
+          - curl
+          - python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+
+    - name: Download Syncthing APT signing key
+      ansible.builtin.get_url:
+        url: https://syncthing.net/release-key.gpg
+        dest: /etc/apt/keyrings/syncthing-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update APT cache
+
+    - name: Configure Syncthing APT repository
+      ansible.builtin.deb822_repository:
+        name: syncthing
+        types:
+          - deb
+        uris:
+          - https://apt.syncthing.net/
+        suites:
+          - syncthing
+        components:
+          - stable-v2
+        signed_by: /etc/apt/keyrings/syncthing-archive-keyring.gpg
+        state: present
+      notify: Update APT cache
+
+    - name: Pin Syncthing APT repository
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/syncthing.pref
+        content: |
+          Package: *
+          Pin: origin apt.syncthing.net
+          Pin-Priority: 990
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update APT cache
+
+- name: Apply pending APT cache updates
+  ansible.builtin.meta: flush_handlers
+
 - name: Install syncthing
   become: true
   ansible.builtin.apt:
     name:
       - syncthing
     state: present
-    update_cache: true
-    cache_valid_time: 86400
 
 # - name: Allow all access to syncthing port (8384)
 #   community.general.ufw:
